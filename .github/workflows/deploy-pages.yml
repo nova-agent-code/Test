@@ -1,0 +1,122 @@
+# ============================================================
+# Project Bohemian — deploy the landing page + game to GitHub Pages
+# ============================================================
+#
+# The Unity WebGL build is far too large to commit to Git
+# (WebGL.data.unityweb is 141 MB and GitHub blocks files over 100 MB),
+# so it lives in GitHub Releases instead. This workflow:
+#
+#   1. checks out this repository (landing page in docs/)
+#   2. downloads the game build ZIP from the latest GitHub Release
+#   3. assembles: docs/  -> site/      (landing page)
+#                 ZIP    -> site/game/  (Unity WebGL build)
+#   4. publishes the result to GitHub Pages
+#
+# Trigger it automatically when a Release is published, or run it
+# manually from the Actions tab.
+# ============================================================
+
+name: Deploy GitHub Pages
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# Least-privilege token: read the repo, publish Pages, prove identity.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never run two deployments at once; let a queued deploy finish.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # ----------------------------------------------------------
+  # Build the static site
+  # ----------------------------------------------------------
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          else
+            # Manual run: use the most recent published release.
+            TAG="$(gh release list --repo "${{ github.repository }}" --limit 1 \
+                    --json tagName --jq '.[0].tagName // empty')"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No published release found. Create a Release and upload the WebGL ZIP first."
+            exit 1
+          fi
+          echo "Using release tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Download game build from release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/asset site/game
+          gh release download "${{ steps.tag.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "*.zip" \
+            --dir /tmp/asset
+          unzip -q /tmp/asset/*.zip -d site/game
+          # The ZIP must contain index.html at its root (not inside a sub-folder).
+          if [ ! -f site/game/index.html ]; then
+            echo "::error::The release ZIP must contain index.html at its top level."
+            echo "Zip contents:"
+            find site/game -maxdepth 2 | head -50
+            exit 1
+          fi
+          echo "Game build extracted:"
+          ls -la site/game
+
+      - name: Assemble landing page
+        run: |
+          set -euo pipefail
+          # docs/ becomes the site root; the game lives under site/game/.
+          cp -R docs/. site/
+          # Disable Jekyll processing (also present in docs/, kept for safety).
+          touch site/.nojekyll
+          echo "Site contents:"
+          ls -la site
+          echo "Total site size:"
+          du -sh site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          # Keep the 151 MB artifact only briefly — GitHub Free includes
+          # 500 MB of artifact storage shared across the repository.
+          retention-days: 1
+          # Required so .nojekyll is included in the artifact.
+          include-hidden-files: true
+
+  # ----------------------------------------------------------
+  # Publish to GitHub Pages
+  # ----------------------------------------------------------
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

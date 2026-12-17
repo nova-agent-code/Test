@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project Bohemian — Play in Browser</title>
+  <meta name="description" content="Project Bohemian is a browser-playable forest horror game. Play free in your browser, or download the Web build from GitHub Releases.">
+  <link rel="icon" href="./game/TemplateData/favicon.ico">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <div class="fog fog-1" aria-hidden="true"></div>
+  <div class="fog fog-2" aria-hidden="true"></div>
+
+  <!-- ============================ HERO ============================ -->
+  <header class="hero">
+    <p class="eyebrow">Browser horror &middot; Unity WebGL</p>
+    <h1>Project&nbsp;Bohemian</h1>
+    <p class="tagline">
+      A forest horror game you can play right now &mdash; no install, no launcher.
+      Just open a browser and step into the trees.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-play" href="./game/">▶&nbsp; Play Game</a>
+      <a class="btn btn-ghost" href="https://github.com/nova-agent-code/Test/releases/latest">Download Game</a>
+    </div>
+
+    <p class="cta-note">Plays free in your browser &middot; also available as a downloadable Web build</p>
+
+    <figure class="shot">
+      <img src="./preview.png" alt="Project Bohemian gameplay: a foggy forest of tall trees beside an old wooden house" loading="lazy">
+      <figcaption>In-game footage &mdash; fog, forest and the old house.</figcaption>
+    </figure>
+  </header>
+
+  <main>
+
+    <!-- ========================== ABOUT ========================== -->
+    <section class="card">
+      <h2>About the game</h2>
+      <p>
+        <strong>Project Bohemian</strong> is a first-person <strong>forest horror game</strong>
+        built with Unity and rendered entirely in your browser through WebGL.
+        Wander a dense woodland of tall pines, long shadows and drifting fog,
+        and find the old wooden house half-hidden among the trees.
+      </p>
+      <p>
+        The whole experience &mdash; forest, terrain, house, lighting and fog &mdash;
+        streams straight from GitHub, so there is nothing to install and nothing to configure.
+      </p>
+    </section>
+
+    <!-- ======================== CONTROLS ========================= -->
+    <section class="card">
+      <h2>Controls</h2>
+
+      <div class="controls-grid">
+        <div class="control-block">
+          <h3>Desktop</h3>
+          <dl>
+            <dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys</dd>
+            <dt>Look</dt><dd>Mouse <span class="muted">(click the view to capture the cursor)</span></dd>
+            <dt>Run</dt><dd><kbd>Shift</kbd></dd>
+            <dt>Jump</dt><dd><kbd>Space</kbd></dd>
+            <dt>Release cursor</dt><dd><kbd>Esc</kbd></dd>
+            <dt>Settings</dt><dd><kbd>Esc</kbd> or the <strong>Settings</strong> button</dd>
+          </dl>
+        </div>
+
+        <div class="control-block">
+          <h3>Touch &amp; mobile</h3>
+          <dl>
+            <dt>Move</dt><dd>On-screen joystick (bottom left)</dd>
+            <dt>Look</dt><dd>Drag anywhere on screen</dd>
+            <dt>Run</dt><dd>Hold <strong>RUN</strong></dd>
+            <dt>Jump</dt><dd>Tap <strong>JUMP</strong></dd>
+            <dt>Settings</dt><dd>Tap the <strong>Settings</strong> button</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================== SETTINGS ========================= -->
+    <section class="card">
+      <h2>Settings &amp; optimisation</h2>
+      <p>The in-game Settings menu lets you tune rendering to your machine. Changes save automatically.</p>
+      <ul class="feature-list">
+        <li><strong>Frustum Culling</strong> &mdash; always on. Objects outside the camera&rsquo;s view are never drawn.</li>
+        <li><strong>Distance Culling</strong> &mdash; adjustable draw distance for trees, bushes and scenery, on by default at <strong>178&nbsp;m</strong>.</li>
+        <li><strong>Occlusion Culling</strong> &mdash; baked occlusion data hides geometry that is blocked by the terrain, trees and the house.</li>
+      </ul>
+      <p class="muted">Fog, lighting and the environment are authored directly in the scene and are not modified by these settings.</p>
+    </section>
+
+    <!-- ========================= DOWNLOAD ======================= -->
+    <section class="card">
+      <h2>Play or download</h2>
+      <div class="cta-row">
+        <a class="btn btn-play" href="./game/">▶&nbsp; Play in browser</a>
+        <a class="btn btn-ghost" href="https://github.com/nova-agent-code/Test/releases/latest">Latest release</a>
+      </div>
+      <p class="muted small">
+        The downloadable Web build ships as a single ZIP containing <code>index.html</code>,
+        the <code>Build/</code> folder and Unity&rsquo;s <code>TemplateData/</code>.
+        Serve it from any static web server to play offline.
+      </p>
+    </section>
+
+    <!-- ========================== NOTES ========================== -->
+    <section class="card">
+      <h2>Good to know</h2>
+      <ul class="feature-list">
+        <li>The first visit downloads the full build (about <strong>151&nbsp;MB</strong>); your browser caches it afterwards, so later visits load far faster.</li>
+        <li>Settings are stored <strong>per browser and per device</strong>, so they do not follow you between machines.</li>
+        <li>Requires a modern browser with WebGL support. A stable connection is recommended for the first load.</li>
+      </ul>
+    </section>
+
+    <!-- ========================= CREDITS ======================== -->
+    <section class="card credits">
+      <h2>Credits</h2>
+      <p class="credit-name">Created by Manish Al Rabbani</p>
+      <p class="muted small">
+        Built with <a href="https://unity.com/">Unity</a> and the Universal Render Pipeline.
+        Source and releases on
+        <a href="https://github.com/nova-agent-code/Test">GitHub</a>.
+      </p>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>Project Bohemian &mdash; a browser-playable forest horror game.</p>
+    <p class="muted small">
+      <a href="./game/">Play</a> &middot;
+      <a href="https://github.com/nova-agent-code/Test/releases/latest">Releases</a> &middot;
+      <a href="https://github.com/nova-agent-code/Test">Repository</a>
+    </p>
+  </footer>
+
+</body>
+</html>

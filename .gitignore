@@ -1,0 +1,77 @@
+# ============================================================
+# Project Bohemian - Git ignore rules
+# ============================================================
+# This repository is release-focused: it hosts the landing page,
+# documentation and the GitHub Pages workflow. The Unity project
+# itself is intentionally NOT committed (see Assets/ below).
+# ============================================================
+
+# ------------------------------------------------------------
+# Unity project - intentionally excluded (release-focused repo)
+# Assets/ is ~1.46 GB, mostly third-party Asset Store packs, and
+# GitHub recommends repositories stay under 1 GB.
+# To open-source the project later, delete the two lines below.
+# ------------------------------------------------------------
+/Assets/
+/ProjectSettings/
+/Packages/
+
+# ------------------------------------------------------------
+# Unity generated folders (never commit these)
+# ------------------------------------------------------------
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]serSettings/
+/MemoryCaptures/
+/Recordings/
+
+# ------------------------------------------------------------
+# Build & release artifacts - distributed via GitHub Releases,
+# never committed to Git history.
+# ------------------------------------------------------------
+/Builds/
+/Releases/
+
+# ------------------------------------------------------------
+# Local tooling scratch (diagnostics, screenshots, temp scripts)
+# ------------------------------------------------------------
+/AgentScripts/
+/Screenshots/
+/DocsAssets/
+/Data/
+/GeneratedAssets/
+
+# ------------------------------------------------------------
+# IDE / editor files
+# ------------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.opendb
+*.VC.db
+
+# ------------------------------------------------------------
+# Unity crash / diagnostics output
+# ------------------------------------------------------------
+sysinfo.txt
+*.stackdump
+crashlytics-build.properties
+
+# ------------------------------------------------------------
+# OS files
+# ------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
