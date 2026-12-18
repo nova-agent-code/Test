@@ -3,14 +3,21 @@
 # ============================================================
 #
 # The Unity WebGL build is far too large to commit to Git
-# (WebGL.data.unityweb is 141 MB and GitHub blocks files over 100 MB),
+# (WebGL.data.unityweb is ~142 MB and GitHub blocks files over 100 MB),
 # so it lives in GitHub Releases instead. This workflow:
 #
 #   1. checks out this repository (landing page in docs/)
-#   2. downloads the game build ZIP from the latest GitHub Release
-#   3. assembles: docs/  -> site/      (landing page)
-#                 ZIP    -> site/game/  (Unity WebGL build)
-#   4. publishes the result to GitHub Pages
+#   2. resolves the release to deploy:
+#        - release event  -> the exact tag that was published
+#        - manual run     -> the latest published, non-draft,
+#                           non-prerelease release
+#   3. downloads EXACTLY that release's game ZIP
+#        (ProjectBohemian-<tag>-webgl.zip; fails clearly if missing)
+#   4. assembles: docs/  -> site/      (landing page)
+#                 ZIP    -> site/game/ (Unity WebGL build, clean extract)
+#   5. publishes the result to GitHub Pages
+#   6. verifies the LIVE site serves the newly deployed build
+#      (catches stale deployments instead of reporting false success)
 #
 # Trigger it automatically when a Release is published, or run it
 # manually from the Actions tab.
@@ -40,6 +47,9 @@ jobs:
   # ----------------------------------------------------------
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      data_size: ${{ steps.extract.outputs.data_size }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,38 +61,100 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "release" ]; then
+            # A release event always refers to the exact tag that was published.
             TAG="${{ github.event.release.tag_name }}"
           else
-            # Manual run: use the most recent published release.
-            TAG="$(gh release list --repo "${{ github.repository }}" --limit 1 \
-                    --json tagName --jq '.[0].tagName // empty')"
+            # Manual run: newest published release that is neither a draft
+            # nor a prerelease, by creation time.
+            TAG="$(gh api "repos/${{ github.repository }}/releases?per_page=30" \
+                    --jq '[.[] | select(.draft == false and .prerelease == false)]
+                          | sort_by(.created_at) | reverse | .[0].tag_name // empty')"
           fi
           if [ -z "$TAG" ]; then
-            echo "::error::No published release found. Create a Release and upload the WebGL ZIP first."
+            echo "::error::No published release found. Publish a Release and upload the WebGL ZIP first."
             exit 1
           fi
           echo "Using release tag: $TAG"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Download game build from release
+      - name: Resolve and download game build asset
+        id: asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/asset site/game
-          gh release download "${{ steps.tag.outputs.tag }}" \
-            --repo "${{ github.repository }}" \
-            --pattern "*.zip" \
-            --dir /tmp/asset
-          unzip -q /tmp/asset/*.zip -d site/game
-          # The ZIP must contain index.html at its root (not inside a sub-folder).
-          if [ ! -f site/game/index.html ]; then
-            echo "::error::The release ZIP must contain index.html at its top level."
-            echo "Zip contents:"
-            find site/game -maxdepth 2 | head -50
+          TAG="${{ steps.tag.outputs.tag }}"
+          # The game ZIP is named after its tag: ProjectBohemian-v0.1.2-webgl.zip.
+          # Selecting by exact name guarantees we never pick an older release's
+          # ZIP or an unrelated asset; anything else fails loudly below.
+          EXPECTED="ProjectBohemian-${TAG}-webgl.zip"
+
+          ASSETS="$(gh release view "$TAG" --repo "${{ github.repository }}" \
+                    --json assets --jq '.assets[].name' || true)"
+          if [ -z "$ASSETS" ]; then
+            echo "::error::Release $TAG has no assets. Upload $EXPECTED to the release first."
             exit 1
           fi
-          echo "Game build extracted:"
+          if ! printf '%s\n' "$ASSETS" | grep -qxF "$EXPECTED"; then
+            echo "::error::Release $TAG does not contain the expected asset '$EXPECTED'."
+            echo "::error::Assets present on $TAG:"
+            printf '%s\n' "$ASSETS" | sed 's/^/::error::  - /'
+            exit 1
+          fi
+
+          mkdir -p /tmp/asset
+          gh release download "$TAG" \
+            --repo "${{ github.repository }}" \
+            --pattern "$EXPECTED" \
+            --dir /tmp/asset
+
+          COUNT="$(find /tmp/asset -name '*.zip' | wc -l)"
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::Expected exactly one ZIP asset, found $COUNT."
+            find /tmp/asset -name '*.zip'
+            exit 1
+          fi
+          echo "Downloaded: $EXPECTED"
+
+      - name: Extract game build into site/game
+        id: extract
+        run: |
+          set -euo pipefail
+          # Clean replacement: never merge into leftovers from a previous run.
+          rm -rf site
+          mkdir -p site/game
+          unzip -q /tmp/asset/*.zip -d site/game
+
+          # The ZIP must contain index.html at its root (not inside a sub-folder)
+          # and the complete Unity WebGL build.
+          MISSING=0
+          for f in index.html \
+                   Build/WebGL.loader.js \
+                   Build/WebGL.wasm.unityweb \
+                   Build/WebGL.framework.js.unityweb \
+                   Build/WebGL.data.unityweb; do
+            if [ ! -f "site/game/$f" ]; then
+              echo "::error::Release ZIP is missing required file: $f"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            echo "::error::ZIP contents:"
+            find site/game -maxdepth 3 | head -60
+            exit 1
+          fi
+
+          # Guard against archives whose entries use backslashes: they extract
+          # as broken file names on Linux and silently produce an unplayable site.
+          if find site/game -name '*\\*' | grep -q .; then
+            echo "::error::ZIP contains entries with backslashes in their paths."
+            find site/game -name '*\\*'
+            exit 1
+          fi
+
+          DATA_SIZE="$(stat -c %s site/game/Build/WebGL.data.unityweb)"
+          echo "data_size=$DATA_SIZE" >> "$GITHUB_OUTPUT"
+          echo "Game build extracted (WebGL.data.unityweb = $DATA_SIZE bytes):"
           ls -la site/game
 
       - name: Assemble landing page
@@ -101,7 +173,7 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
-          # Keep the 151 MB artifact only briefly — GitHub Free includes
+          # Keep the ~151 MB artifact only briefly — GitHub Free includes
           # 500 MB of artifact storage shared across the repository.
           retention-days: 1
           # Required so .nojekyll is included in the artifact.
@@ -113,6 +185,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -120,3 +194,44 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # ----------------------------------------------------------
+  # Prove the live site actually serves the new build.
+  # A "successful" deployment that leaves stale files live is
+  # exactly the failure mode this job exists to catch.
+  # ----------------------------------------------------------
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live deployment
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          EXPECTED_SIZE: ${{ needs.build.outputs.data_size }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PAGE_URL" ]; then
+            echo "::error::Deploy job did not report a page URL."
+            exit 1
+          fi
+          echo "Checking ${PAGE_URL}game/ for $TAG (expected data size: $EXPECTED_SIZE)"
+
+          LIVE_SIZE=""
+          for i in $(seq 1 18); do
+            LIVE_SIZE="$(curl -sIL --max-time 30 \
+              "${PAGE_URL}game/Build/WebGL.data.unityweb" \
+              | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}' | tail -1)"
+            if [ "$LIVE_SIZE" = "$EXPECTED_SIZE" ]; then
+              echo "OK: live game build matches release $TAG ($LIVE_SIZE bytes)."
+              exit 0
+            fi
+            echo "attempt $i: live size '${LIVE_SIZE:-none}' != expected '$EXPECTED_SIZE' — retrying in 10s"
+            sleep 10
+          done
+
+          echo "::error::Live site is stale after deployment."
+          echo "::error::Release $TAG expects WebGL.data.unityweb = $EXPECTED_SIZE bytes,"
+          echo "::error::but ${PAGE_URL}game/ serves '${LIVE_SIZE:-nothing}'."
+          echo "::error::The landing page or game on GitHub Pages has not been updated."
+          exit 1

@@ -55,7 +55,7 @@ to the browser's local storage.
 | Setting | Behaviour |
 | --- | --- |
 | **Frustum Culling** | Always on. Geometry outside the camera's view is never drawn. |
-| **Distance Culling** | Adjustable draw distance for trees, bushes and scenery. **On by default at 178 m**, so the first launch is already optimised. |
+| **Distance Culling** | Adjustable draw distance for trees, bushes and scenery. **On by default at 150 m**, so the first launch is already optimised. |
 | **Occlusion Culling** | Uses baked occlusion data so geometry hidden behind the terrain, trees and house is skipped. |
 
 Fog, lighting and the environment are authored directly in the Unity scene. These
@@ -105,12 +105,27 @@ To open-source the project later, delete the `/Assets/`, `/ProjectSettings/` and
 ## Releasing a new version
 
 1. Build for WebGL in Unity (`File → Build Settings → WebGL → Build`).
-2. Zip the **contents** of the build folder so `index.html` sits at the ZIP root:
+2. Zip the **contents** of the build folder so `index.html` sits at the ZIP root.
+   **Do not use `Compress-Archive`** — it writes backslashes (`Build\file.js`) as
+   path separators and GitHub Pages rejects the archive. Use this instead, which
+   forces forward slashes on every entry:
    ```powershell
-   Compress-Archive -Path "Builds\WebGL\*" -DestinationPath "ProjectBohemian-vX.Y.Z-webgl.zip" -Force
+   Add-Type -AssemblyName System.IO.Compression.FileSystem
+   $src = (Resolve-Path "Builds\WebGL").Path
+   $zip = [System.IO.Compression.ZipFile]::Open("ProjectBohemian-vX.Y.Z-webgl.zip", 'Create')
+   Get-ChildItem "Builds\WebGL" -Recurse -File | ForEach-Object {
+     $entry = $_.FullName.Substring($src.Length + 1).Replace('\', '/')
+     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry, 'Optimal') | Out-Null
+   }
+   $zip.Dispose()
    ```
-3. Create a **Release** on GitHub, tag it `vX.Y.Z`, and upload the ZIP.
-4. Publishing the Release automatically runs the **Deploy GitHub Pages** workflow.
+   (Python's `zipfile` module with `arcname` set to a `/`-separated path works too.)
+3. Create a **Release** on GitHub, tag it `vX.Y.Z`, and upload the ZIP with the
+   exact name `ProjectBohemian-vX.Y.Z-webgl.zip` — the deployment workflow looks
+   the asset up by that name and fails if it is missing.
+4. Publishing the Release automatically runs the **Deploy GitHub Pages** workflow,
+   which extracts the ZIP into `game/` and then verifies that the live site really
+   serves the new build (the run fails loudly if the site is stale).
 5. Visit the Pages URL once the run completes.
 
 ## Requirements
