@@ -10,9 +10,16 @@
 # Unity project - intentionally excluded (release-focused repo)
 # Assets/ is ~1.46 GB, mostly third-party Asset Store packs, and
 # GitHub recommends repositories stay under 1 GB.
-# To open-source the project later, delete the two lines below.
+# To open-source the project later, delete the exceptions below.
 # ------------------------------------------------------------
-/Assets/
+# Exception: the custom Project Bohemian WebGL template (loading
+# screen) and the build script are our own deployment source and
+# are version-controlled so future builds inherit them.
+/Assets/*
+!/Assets/WebGLTemplates/
+!/Assets/Editor/
+/Assets/Editor/*
+!/Assets/Editor/PBBuild.cs
 /ProjectSettings/
 /Packages/
 

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Project Bohemian</title>
+    <!-- First-load: start the loader and the ~141 MB game data download during
+         HTML parse instead of after the loader script arrives (repeat visits are
+         served from Unity's IndexedDB/CacheStorage — see config comment below). -->
+    <link rel="preload" as="script" href="Build/WebGL.loader.js">
+    <link rel="preload" as="fetch" href="Build/WebGL.data.unityweb" crossorigin>
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <link rel="stylesheet" href="TemplateData/style.css">
+  </head>
+  <body>
+    <div id="unity-container" class="unity-desktop">
+      <div id="unity-fullscreen-container">
+        <canvas id="unity-canvas" width="960" height="600" tabindex="-1"></canvas>
+        <div id="unity-loading-container">
+          <div class="pb-cine">
+            <div class="pb-pano" aria-hidden="true">
+              <div class="pb-pano-track">
+                <img src="TemplateData/pb-cinematic.jpg" alt="">
+                <img src="TemplateData/pb-cinematic.jpg" alt="">
+              </div>
+              <div class="pb-fog pb-fog-1"></div>
+              <div class="pb-fog pb-fog-2"></div>
+              <div class="pb-vignette"></div>
+            </div>
+            <div class="pb-panel">
+              <div class="pb-title">PROJECT BOHEMIAN</div>
+              <div class="pb-rule"></div>
+              <div id="pb-status">Entering the Bohemian Forest&hellip;</div>
+              <div id="unity-progress-bar-empty">
+                <div id="unity-progress-bar-full"></div>
+              </div>
+              <div id="pb-pct">0%</div>
+            </div>
+          </div>
+        </div>
+        <!-- Small fullscreen toggle in the top-left corner of the game view.
+             Sits below the loading screen (z-index) and clear of the Settings
+             (top-right), joystick (bottom-left) and RUN/JUMP (bottom-right)
+             controls. Hidden automatically when the Fullscreen API is
+             unsupported or rejected by the browser. -->
+        <button id="fs-toggle" type="button" aria-label="Toggle fullscreen" aria-pressed="false" title="Fullscreen">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z"/></svg>
+        </button>
+      </div>
+      <div id="unity-warning"> </div>
+      <div id="fs-overlay" aria-hidden="true">
+        <button id="fs-button" type="button">&#9654; Tap to Play Fullscreen</button>
+      </div>
+      <div id="unity-footer">
+        <div id="unity-fullscreen-button"></div>
+        <div id="unity-build-title">Project Bohemian</div>
+      </div>
+    </div>
+    <script>
+      let canvas = document.querySelector("#unity-canvas");
+      let fullscreenContainer = document.querySelector("#unity-fullscreen-container");
+
+      // Shows a temporary message banner/ribbon for a few seconds, or
+      // a permanent error message on top of the canvas if type=='error'.
+      // If type=='warning', a yellow highlight color is used.
+      // Modify or remove this function to customize the visually presented
+      // way that non-critical warnings and error messages are presented to the
+      // user.
+      function unityShowBanner(msg, type) {
+        var warningBanner = document.querySelector("#unity-warning");
+        function updateBannerVisibility() {
+          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
+        }
+        var div = document.createElement('div');
+        div.innerHTML = msg;
+        warningBanner.appendChild(div);
+        if (type == 'error') div.style = 'background: red; padding: 10px;';
+        else {
+          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
+          setTimeout(function() {
+            warningBanner.removeChild(div);
+            updateBannerVisibility();
+          }, 5000);
+        }
+        updateBannerVisibility();
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/WebGL.loader.js";
+      var config = {
+        arguments: [],
+        // pbv = per-build cache buster: keeps this build's files from colliding with
+        // stale copies of older builds in the browser's HTTP/Unity cache.
+        // CHANGE THIS VALUE whenever a new build is produced.
+        dataUrl: buildUrl + "/WebGL.data.unityweb?pbv=20261220",
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb?pbv=20261220",
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb?pbv=20261220",
+        streamingAssetsUrl: "StreamingAssets",
+
+        // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
+        // you can pass fullscreenElementID: "my-unity-fullscreen-container-id", in this configuration field to
+        // explicitly point to the element tree root that is displayed in fullscreen mode.
+        fullscreenElementID: "unity-fullscreen-container",
+
+        companyName: "DefaultCompany",
+        productName: "Project Bohemian",
+        productVersion: "0.1.0",
+        showBanner: unityShowBanner,
+        // Data caching: Unity's WebGL loader (WebGL.loader.js) already caches
+        // the downloaded build data in IndexedDB + CacheStorage, keyed by URL
+        // and revalidated with If-None-Match / If-Modified-Since on every
+        // visit. Repeat visits reuse the cached data instead of downloading
+        // the ~141 MB data file again, and a newly deployed build is picked
+        // up automatically because GitHub Pages serves fresh ETag/Last-Modified
+        // headers for changed files. No extra configuration is required.
+        // errorHandler: function(err, url, line) {
+        //    alert("error " + err + " occurred at line " + line);
+        //    // Return 'true' if you handled this error and don't want Unity
+        //    // to process it further, 'false' otherwise.
+        //    return true;
+        // },
+      };
+
+      // By default, Unity keeps WebGL canvas render target size matched with
+      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
+      // Set this to false if you want to decouple this synchronization from
+      // happening inside the engine, and you would instead like to size up
+      // the canvas DOM size and WebGL render target sizes yourself.
+      // config.matchWebGLToCanvasSize = false;
+
+      // If you would like all file writes inside Unity Application.persistentDataPath
+      // directory to automatically persist so that the contents are remembered when
+      // the user revisits the site the next time, uncomment the following line:
+      // config.autoSyncPersistentDataPath = true;
+      // This autosyncing is currently not the default behavior to avoid regressing
+      // existing user projects that might rely on the earlier manual
+      // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
+      // expected to change.
+
+      var isMobileUa = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      if (isMobileUa) {
+        // Mobile device style: fill the whole browser client area with the game
+        // canvas. Viewport sizing (including viewport-fit=cover for notches) comes
+        // from the static <meta name="viewport"> in <head>, and the safe-area CSS
+        // in TemplateData/style.css keeps the canvas clear of cutouts.
+        document.querySelector("#unity-container").className = "unity-mobile";
+        canvas.className = "unity-mobile";
+
+        // To lower canvas resolution on mobile devices to gain some
+        // performance, uncomment the following line:
+        // config.devicePixelRatio = 1;
+
+
+      } else {
+        // Desktop style: Render the game canvas container in a window that can be maximized to fullscreen:
+        fullscreenContainer.style.width = "960px";
+        fullscreenContainer.style.height = "600px";
+      }
+
+
+      // ------------------------------------------------------------------
+      // Mobile fullscreen (browser Full Screen API).
+      //
+      // Mobile browsers only allow entering fullscreen from a real user
+      // gesture, so a small "Tap to Play Fullscreen" pill is offered on
+      // mobile devices and the request is made directly from that tap.
+      // Nothing is offered on desktop, and if the browser does not support
+      // fullscreen (e.g. iPhone Safari) or rejects the request, the game
+      // simply continues in the normal browser view.
+      // ------------------------------------------------------------------
+      var fsOverlay = document.getElementById("fs-overlay");
+      var fsButton = document.getElementById("fs-button");
+      var fsToggle = document.getElementById("fs-toggle");
+      var fsFullscreenElement = document.getElementById("unity-fullscreen-container");
+      var fsSupported = !!(fsFullscreenElement &&
+        (fsFullscreenElement.requestFullscreen || fsFullscreenElement.webkitRequestFullscreen));
+      var fsRejected = false;
+      var fsEverEntered = false;
+
+      function fsActive() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function fsSync() {
+        if (!fsButton || !fsOverlay) return;
+        var active = fsActive();
+        if (active) fsEverEntered = true;
+        // Offer the tap button only on mobile, only while fullscreen is
+        // possible, and only until the player has used it once.
+        var showOffer = isMobileUa && fsSupported && !fsRejected && !fsEverEntered && !active;
+        // A small exit pill is needed on mobile (there is no Esc key there);
+        // desktop keeps its normal Esc-to-exit behaviour with no extra UI.
+        var showExit = isMobileUa && active;
+        if (showExit) fsButton.innerHTML = "&#10005; Exit Fullscreen";
+        else if (showOffer) fsButton.innerHTML = "&#9654; Tap to Play Fullscreen";
+        var visible = showOffer || showExit;
+        fsOverlay.classList.toggle("visible", visible);
+        fsOverlay.setAttribute("aria-hidden", visible ? "false" : "true");
+        // Corner toggle: available on desktop and mobile whenever the
+        // Fullscreen API works; hidden gracefully when it does not.
+        if (fsToggle) {
+          fsToggle.style.display = (fsSupported && !fsRejected) ? "flex" : "none";
+          fsToggle.setAttribute("aria-pressed", active ? "true" : "false");
+        }
+      }
+
+      function fsExit() {
+        try {
+          var ex = document.exitFullscreen || document.webkitExitFullscreen;
+          if (ex) ex.call(document);
+        } catch (e) { /* ignore */ }
+      }
+
+      function fsEnter() {
+        if (fsActive()) {
+          fsExit();
+          return;
+        }
+        var req = fsFullscreenElement && (fsFullscreenElement.requestFullscreen ||
+                                          fsFullscreenElement.webkitRequestFullscreen);
+        if (!req) {
+          fsRejected = true;
+          fsSync();
+          return;
+        }
+        try {
+          var p = req.call(fsFullscreenElement);
+          if (p && typeof p.then === "function") {
+            p.then(function () {
+              // Where the browser allows it, lock to landscape once fullscreen
+              // is active. Rejections (desktop, iOS, unsupported orientations)
+              // are expected and silently ignored.
+              try {
+                if (screen.orientation && screen.orientation.lock) {
+                  var lp = screen.orientation.lock("landscape");
+                  if (lp && typeof lp.catch === "function") lp.catch(function () {});
+                }
+              } catch (e) { /* ignore */ }
+            }, function (err) {
+              // Unsupported or rejected: fall back to the normal browser view.
+              fsRejected = true;
+              fsSync();
+              if (window.console && console.info) {
+                console.info("[fullscreen] unavailable (" +
+                  (err && err.name ? err.name : "error") +
+                  ") - continuing in the normal browser view.");
+              }
+            });
+          }
+        } catch (e) {
+          fsRejected = true;
+          fsSync();
+        }
+      }
+
+      if (fsButton) fsButton.addEventListener("click", fsEnter);
+      if (fsToggle) fsToggle.addEventListener("click", fsEnter);
+      document.addEventListener("fullscreenchange", fsSync);
+      document.addEventListener("webkitfullscreenchange", fsSync);
+      // Keep the overlay correct when the browser UI shows/hides or the
+      // device rotates; the Unity canvas itself resizes with the viewport.
+      window.addEventListener("resize", fsSync);
+      window.addEventListener("orientationchange", fsSync);
+      fsSync();
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        const loadingContainer = document.querySelector("#unity-loading-container");
+        const progressBarFull = document.querySelector("#unity-progress-bar-full");
+        const pctLabel = document.querySelector("#pb-pct");
+        const statusLabel = document.querySelector("#pb-status");
+
+        // Short atmospheric status messages cycling while the build loads.
+        const pbStatuses = [
+          "Entering the Bohemian Forest\u2026",
+          "Listening for movement in the trees\u2026",
+          "Letting the fog settle\u2026",
+          "Checking your gear\u2026"
+        ];
+        let pbStatusIdx = 0;
+        const pbStatusTimer = setInterval(() => {
+          pbStatusIdx = (pbStatusIdx + 1) % pbStatuses.length;
+          if (statusLabel) statusLabel.textContent = pbStatuses[pbStatusIdx];
+        }, 2400);
+
+        var pbReady = false;
+        createUnityInstance(canvas, config, (progress) => {
+          // Genuine progress straight from Unity's loader (0..1).
+          const pct = Math.min(100, Math.round(progress * 100));
+          if (!pbReady) {
+            if (progress < 1) {
+              loadingContainer.style.display = "block";
+            }
+            progressBarFull.style.width = pct + "%";
+            if (pctLabel) pctLabel.textContent = pct + "%";
+          }
+        }).then((unityInstance) => {
+                pbReady = true;
+                clearInterval(pbStatusTimer);
+                if (pctLabel) pctLabel.textContent = "100%";
+                progressBarFull.style.width = "100%";
+                // Fade the loading screen only once Unity has fully initialized and the
+                // first scene is ready, so the player never stares at a black screen.
+                loadingContainer.classList.add("pb-done");
+                setTimeout(() => { loadingContainer.style.display = "none"; }, 600);
+                document.querySelector("#unity-fullscreen-button").onclick = () => {
+                  unityInstance.SetFullscreen(1);
+                };
+
+              }).catch((message) => {
+                clearInterval(pbStatusTimer);
+                // "Maximum call stack size exceeded" (and similar init crashes) happen when
+                // stale cached build data from a previous version is mixed with this build.
+                // Wipe caches/IndexedDB once and reload automatically instead of alerting.
+                const retried = sessionStorage.getItem("pbCacheRetry");
+                if (!retried) {
+                  sessionStorage.setItem("pbCacheRetry", "1");
+                  (async () => {
+                    try { const ks = await caches.keys(); for (const k of ks) await caches.delete(k); } catch (e) {}
+                    try {
+                      const dbs = await indexedDB.databases();
+                      for (const d of dbs) {
+                        if (!d.name) continue;
+                        await new Promise((res) => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => res(); });
+                      }
+                    } catch (e) {}
+                    location.reload();
+                  })();
+                } else {
+                  sessionStorage.removeItem("pbCacheRetry");
+                  alert(message);
+                }
+              });
+            };
+
+      document.body.appendChild(script);
+
+    </script>
+  </body>
+</html>

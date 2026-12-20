@@ -1,0 +1,164 @@
+body { padding: 0; margin: 0 }
+#unity-container { position: absolute }
+#unity-container.unity-desktop { left: 50%; top: 50%; transform: translate(-50%, -50%) }
+#unity-container.unity-mobile { position: fixed; width: 100%; height: 100% }
+.unity-mobile #unity-fullscreen-container { width: 100%; height: 100% }
+#unity-fullscreen-container { position: relative; }
+#unity-canvas { position: absolute; width: 100%; height: 100%; background: #231F20 }
+/* --- Cinematic Project Bohemian loading screen (replaces Unity branding) --- */
+#unity-loading-container {
+  position: absolute; width: 100%; height: 100%; display: none; overflow: hidden;
+  z-index: 5;
+  background: #040605;
+  transition: opacity .45s ease;
+}
+#unity-loading-container.pb-done { opacity: 0; pointer-events: none; }
+.pb-cine { position: absolute; inset: 0; display: flex; }
+/* Left ~58%: slow panoramic pan over the real forest capture */
+.pb-pano {
+  position: relative; flex: 0 0 58%; overflow: hidden;
+  background: #040605;
+}
+.pb-pano-track {
+  position: absolute; top: 0; left: 0; height: 100%;
+  display: flex; will-change: transform;
+  animation: pb-pan 420s linear infinite;
+}
+.pb-pano-track img { height: 100%; width: auto; display: block; flex: none; }
+@keyframes pb-pan { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+.pb-fog {
+  position: absolute; left: -25%; width: 150%; height: 55%; bottom: -12%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(176, 199, 187, 0.14) 0%, rgba(176, 199, 187, 0.05) 45%, transparent 72%);
+  animation: pb-fog-drift 16s ease-in-out infinite alternate;
+}
+.pb-fog-2 { bottom: 6%; height: 40%; opacity: .75; animation-duration: 26s; animation-direction: alternate-reverse; }
+@keyframes pb-fog-drift { from { transform: translateX(-7%); } to { transform: translateX(7%) scale(1.06); } }
+.pb-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .7) 100%);
+}
+/* Right ~42%: title, status, progress */
+.pb-panel {
+  flex: 1; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center;
+  padding: 4vh 3vw;
+  background: linear-gradient(160deg, #0b120e 0%, #070b08 55%, #040605 100%);
+  border-left: 1px solid rgba(255, 255, 255, .06);
+}
+.pb-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(20px, 2.6vw, 36px);
+  letter-spacing: .26em; text-indent: .26em;
+  color: #e9e7de; font-weight: 400; line-height: 1.5;
+  animation: pb-title-glow 4.5s ease-in-out infinite;
+}
+@keyframes pb-title-glow {
+  0%, 100% { text-shadow: 0 0 16px rgba(126, 168, 138, .25), 0 2px 6px rgba(0, 0, 0, .9); }
+  50% { text-shadow: 0 0 30px rgba(140, 185, 150, .5), 0 2px 6px rgba(0, 0, 0, .9); }
+}
+.pb-rule {
+  width: 54px; height: 1px; margin: 3.2vh 0;
+  background: linear-gradient(90deg, transparent, rgba(143, 191, 154, .6), transparent);
+}
+#pb-status {
+  min-height: 18px;
+  font-size: clamp(12px, 1.2vw, 15px); font-style: italic; letter-spacing: .08em;
+  color: rgba(214, 220, 212, .72);
+}
+#unity-progress-bar-empty {
+  width: 100%; max-width: 320px; height: 8px; margin-top: 3.2vh; border-radius: 6px;
+  background: rgba(255, 255, 255, .10);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .7);
+  overflow: hidden;
+}
+#unity-progress-bar-full {
+  width: 0%; height: 100%; margin-top: 0; border-radius: 6px;
+  background: linear-gradient(90deg, #4a6b52, #8fbf9a);
+  box-shadow: 0 0 12px rgba(143, 191, 154, .55);
+  transition: width .25s ease-out;
+}
+#pb-pct {
+  margin-top: 1.8vh; font-size: 13px; letter-spacing: .18em;
+  color: rgba(214, 220, 212, .85); font-variant-numeric: tabular-nums;
+}
+/* Mobile / narrow: stack — cinematic on top (55%), info panel below */
+@media (max-width: 760px), (orientation: portrait) {
+  .pb-cine { flex-direction: column; }
+  .pb-pano { flex: 0 0 55%; }
+  .pb-panel { border-left: none; border-top: 1px solid rgba(255, 255, 255, .06); padding: 3vh 6vw; }
+  .pb-rule { margin: 2.2vh 0; }
+  #unity-progress-bar-empty { margin-top: 2.2vh; max-width: 260px; }
+}
+/* Unity branding removed from the footer; the build title stays. */
+#unity-logo-title-footer { display: none }
+#unity-footer { position: relative }
+.unity-mobile #unity-footer { display: none }
+#unity-build-title { float: right; margin-right: 10px; line-height: 38px; font-family: arial; font-size: 18px }
+#unity-fullscreen-button { cursor:pointer; float: right; width: 38px; height: 38px; background: url('fullscreen-button.png') no-repeat center }
+#unity-warning { position: absolute; left: 50%; top: 5%; transform: translate(-50%); background: white; padding: 10px; display: none }
+
+/* --- Project Bohemian: mobile fullscreen + safe areas --- */
+/* Keep the game canvas clear of notches and rounded corners in landscape.
+   env() values are 0 where the browser reports no insets, so desktop and
+   inset-free devices are unaffected. */
+.unity-mobile #unity-fullscreen-container { background: #000 }
+.unity-mobile #unity-canvas {
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
+  width: auto;
+  height: auto;
+}
+/* Small one-time "Tap to Play Fullscreen" pill (mobile only). */
+#fs-overlay {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: none;
+  font-family: arial, sans-serif;
+}
+#fs-overlay.visible { display: block }
+#fs-overlay button {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(15, 18, 22, 0.85);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  padding: 12px 16px;
+  min-height: 44px;
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+}
+#fs-overlay button:active { background: rgba(40, 46, 56, 0.95) }
+/* Small fullscreen toggle in the top-left corner of the game view
+   (top-right holds Settings; bottom-left the joystick; bottom-right
+   RUN / JUMP). JS shows it only when the Fullscreen API is supported
+   and has not been rejected. */
+#fs-toggle {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+  z-index: 4;
+  width: 40px; height: 40px;
+  display: none;
+  align-items: center; justify-content: center;
+  -webkit-appearance: none; appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(15, 18, 22, 0.8);
+  color: #fff;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+#fs-toggle:active { background: rgba(40, 46, 56, 0.95) }
+#fs-toggle[aria-pressed="true"] { background: rgba(74, 107, 82, 0.9) }
